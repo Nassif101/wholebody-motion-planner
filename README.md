@@ -57,7 +57,8 @@ flowchart LR
 - **A ROS 2 node** that runs the same planner on a robot behind topics, with goals through Nav2's `NavigateToPose`
   action ([With ROS 2](#with-ros-2)).
 - **A test-bed adapter** that runs the planner on the scenarios of
-  [mujoco-site-testbed](https://github.com/Nassif101/mujoco-site-testbed), in batches or live for a viewer.
+  [mujoco-site-testbed](https://github.com/Nassif101/mujoco-site-testbed), in batches or live for a viewer such as
+  [mujoco-unity-viewer](https://github.com/Nassif101/mujoco-unity-viewer).
 
 ## Build
 
