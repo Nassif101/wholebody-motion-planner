@@ -1,0 +1,81 @@
+{
+  "payload": {
+    "mass_kg": 3.0,
+    "dimensions_tool_ros_m": [
+      1.2,
+      1.2,
+      0.04
+    ],
+    "com_tool_ros_m": [
+      0,
+      0,
+      0.035
+    ]
+  },
+  "joint_order": [
+    "shoulder_pan_joint",
+    "shoulder_lift_joint",
+    "elbow_joint",
+    "wrist_1_joint",
+    "wrist_2_joint",
+    "wrist_3_joint"
+  ],
+  "poses_rad": {
+    "home": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "vertical_carry": [
+      1.5707963267948966,
+      0,
+      0,
+      0,
+      1.5707963267948966,
+      0
+    ],
+    "level_extension": [
+      0,
+      1.5707963267948966,
+      0,
+      0,
+      -1.5707963267948966,
+      0
+    ],
+    "carry": [
+      0,
+      0.968,
+      -1.735,
+      0,
+      0.767,
+      0
+    ],
+    "vertical_carry_right": [
+      -1.5707963267948966,
+      0,
+      0,
+      0,
+      1.5707963267948966,
+      0
+    ],
+    "fold": [
+      0,
+      1.236,
+      -2.156,
+      0,
+      0.92,
+      0
+    ],
+    "fold_back": [
+      0,
+      -0.883,
+      2.155,
+      0,
+      -1.272,
+      0
+    ]
+  }
+}

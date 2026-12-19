@@ -1,0 +1,111 @@
+# The medium-horizon planner at 5 Hz, for a faster host: medium.yaml with rate_hz 5.0 and solve_cap_s 0.14 (70 % of
+# the period). Every key is read; an unknown key is an error.
+rate_hz: 5.0
+bezier:
+  degree: 3
+  segments: 6            # with 6 joints; 4 joints take 8 (medium_4joint.yaml)
+  horizon_s: 8.0
+  continuity: 2          # C2 at the joins
+# the planned joints: all six; the comparison option is [shoulder_pan_joint, shoulder_lift_joint, elbow_joint,
+# wrist_2_joint] with bezier.segments 8 (medium_4joint.yaml)
+arm_joints: [shoulder_pan_joint, shoulder_lift_joint, elbow_joint, wrist_1_joint, wrist_2_joint, wrist_3_joint]
+collision_dt: 0.16       # collision and cost samples (s; a whole fraction of the horizon)
+torque_dt: 0.16          # static-torque rows every this (s; a multiple of collision_dt)
+margins:
+  base: 0.12             # the MPC's collision.base_margin_m
+  arm: 0.05              # the MPC's arm and panel margin
+contact_points: false    # hull-point rows per pair (as the MPC's collision.contact_points): turns at parallel faces
+contact_band_m: 0.02     # ... for the hull points within this of the pair's distance
+clearance_target_m: 0.25  # the clearance hinge's target
+speed_fraction: 0.8      # the route reference moves at this share of the envelope's v_max
+tight_speed_scale: 0.5   # the seeds' speed: the reference times this where the robot on the route has no clearance beyond
+                         # its margins (1 at clearance_target_m); the cost keeps the full reference
+weights:
+  progress: 10.0         # speed along the route towards the reference speed (as the MPC's progress term)
+  contour: 0.5
+  goal_position: 10.0
+  goal_heading: 5.0
+  clearance: 8.0         # 5-12 pass the door, beam and gate tests; 20 stalled in a door, 2 lost the gate's side
+  comfort: 0.05           # weak: a tight pose held over the horizon must cost less than waiting
+  comfort_free: 5.0       # on top where the comfort pose has clearance on the route, released 1.5 m before a conflict
+                          # (0.5 and 2 let the pan drift into a side switch at a gate)
+  smooth_base: 1.0
+  smooth_arm: 1.0
+  skid: 5000.0           # no sideways motion (50 let the planner resolve passages by sliding)
+  passage_lead: 0.0      # the joints towards the kept passable posture ahead of a passage (0: off)
+  goal_contour: 0.0      # the contour weight ramps up to this over the last metre before a goal (0: off)
+  passage_clearance: 200.0  # the hinge on the arm and panel's clearance below the passage's target while a plan passes it
+                          # (its samples in it, its last posture beyond its end; 0: off)
+  slack: 1000.0
+  slack_quadratic: 10000.0
+scp:
+  max_iter: 15             # 10 left most seeds short of convergence
+  trust_init: 0.5
+  trust_min: 0.001
+  trust_max: 2.0
+  step_tol: 0.001
+  merit_tol: 0.0001
+slack_feasible_m: 0.001  # a solution with less collision slack is feasible
+homotopy_hysteresis: 0.15
+side_hysteresis: 0.5      # the other swing side must be 50 % cheaper (15 % let a gate's side switch)
+solve_cap_s: 0.14        # the planning budget per cycle: 70 % of the period; cycle p99 <= 75 % of it
+full_multistart_period_s: 2.0  # with seeds_per_cycle 0 only
+seeds_per_cycle: 1       # pose seeds beside the incumbent each cycle, in turn (a new route still solves every seed)
+parallel_seeds: 1        # the seeds of a cycle side by side on this many workers (1: one after another); above 1 with
+                         # qp_backend daqp only
+sample_ds: 0.1           # plan samples every this arc length ...
+sample_dyaw: 0.1         # ... or this yaw change
+sample_dt: 0.2           # ... and at least every this plan time (the MPC follows the plan by time; 0 = off, arc only)
+goal_taper: linear       # the progress reference towards the goal: linear or decel
+goal_taper_decel_share: 0.5  # decel: a constant deceleration of this share of the envelope's
+# In front of a passage a plan that ends committed (within commit_m of it, or inside it) with a posture that cannot pass
+# is not eligible, and the seeds reconfigure first.
+passage:
+  commitment: true
+  commit_m: 1.0
+  lead_s: 3.5            # the lead term (weights.passage_lead) from this long before the passage
+  inside_side_seed: false  # at a passage only the side seed on the inside of the route's turn
+  inside_side_rule: true   # at a passage after a turn no plan panned to the outside of the turn while another is feasible
+  edge_pose: null        # the compact edge-on pose (six joint values, the pan to the left; the planner mirrors it for
+                         # the right), e.g. [0.34, 0.92, -1.31, 0.92, 1.63, 0.04]
+  edge_seed: false       # ... as a pose seed in front of a passage (the one on the inside of the route's turn)
+  lead_edge: false       # ... as the lead term's target where it passes the passage (needs weights.passage_lead > 0)
+  clearance_m: 0.15      # the term's target (m, above margins.arm), capped per passage by the best pose's room there
+  retry_passable_seed: false  # the seed of the last passable winner is retried until its passage is behind
+  # Pose seeds with the panel rolled by the forearm (wrist_1), one each way, in the seeds' pose+joint:offset form:
+  # level_extension a little lower, rolled half a radian and panned 0.15 rad so that the rolled panel stays on the
+  # route's line (it is not on the forearm's axis); for sloping beams and leaning gaps. In front of a passage one is
+  # offered only where its room through it exceeds the comfort pose's and every other offered pose's by
+  # tilt_seed_gain_m (m); []: none
+  tilt_seeds: ["level_extension+shoulder_pan_joint:0.15+shoulder_lift_joint:0.09+elbow_joint:0.2+wrist_1_joint:0.5+wrist_2_joint:-0.13",
+               "level_extension+shoulder_pan_joint:-0.15+shoulder_lift_joint:0.09+elbow_joint:0.2+wrist_1_joint:-0.5+wrist_2_joint:-0.13"]
+  tilt_seed_gain_m: 0.02
+# Static torque limits (N m) in the model's joint order, null: none. 60 % of the URDF efforts (160, 90, 40, 30, 20), 40 %
+# left for dynamic loads; every named pose of payload.json, the hold-only level_extension included, is within them.
+torque_limits_nm: [null, 96.0, 54.0, 24.0, 18.0, 12.0]
+seeds: [previous, vertical_carry, vertical_carry_right, fold, fold_back, level_extension]
+qp_backend: daqp         # hpipm | osqp | daqp (daqp the fastest on this problem)
+pan_limit_rad: 0.0       # the planner's own range of the shoulder pan, +- this (rad; 0: the URDF's range)
+qp_tolerance: 1.0e-6
+# The worker policy (people in the robot's way). policy false: no worker is treated specially.
+workers:
+  policy: true
+  clearance_m: 0.4        # the person clearance the planners keep (the MPC's margins and the stop check are unchanged)
+  still_s: 2.0            # a worker slower than still_speed_mps this long is standing: the route is re-planned
+  wait_s: 10.0            # blocked this long: a longer way round is taken, or "blocked" is reported
+  detour_ratio: 0.25      # a route longer than the blocked remainder by more than this share ...
+  detour_m: 5.0           # ... or this length is "another way", taken only after wait_s
+  reserve_ahead_s: 3.0    # a walking worker's path is kept clear this far ahead (it walks on) ...
+  reserve_back_s: 1.0     # ... and this far back (it turns back); where it is covers "it stops"
+  still_speed_mps: 0.15
+  walk_speed_mps: 0.3     # a standing worker walks again: above this for walk_s, or walk_m from where it stood
+  walk_s: 0.5
+  walk_m: 0.3
+  band_half_m: 0.385      # "in the way": its box grown by clearance_m meets the route's band of this half-width ...
+  reach_m: 6.0            # ... within this distance along the route ahead
+  slow_pass_scale: 0.5    # the speed share at most this where the route band comes within slow_pass_m of a standing worker
+  slow_pass_m: 1.0
+  backoff_m: 0.6          # after wait_s without the room to turn beside a standing worker's block: straight back until it has it, at most this far (0: off)
+  backoff_speed_mps: 0.15
+  backoff_swing_rad: 0.3  # a panel in the back-off's way: the arm's first joint turns it away first, at most this far per back-off (0: no swing)
+  backoff_swing_radps: 0.2

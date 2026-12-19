@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  core:
+    # The planner without the test bed: build, tests, and the installed package moved elsewhere and used.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ libeigen3-dev nlohmann-json3-dev libyaml-cpp-dev libfcl-dev \
+            liburdfdom-dev libgtest-dev
+      - name: Build and test
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DWHOLEBODY_TESTBED=OFF
+          cmake --build build -j"$(nproc)"
+          ctest --test-dir build --output-on-failure
+      - name: Install, move and use
+        run: |
+          cmake --install build --prefix "$RUNNER_TEMP/prefix"
+          mv "$RUNNER_TEMP/prefix" "$RUNNER_TEMP/moved"
+          cmake -S test/consumer -B consumer-build -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/moved"
+          cmake --build consumer-build
+          cd / && "$GITHUB_WORKSPACE/consumer-build/consumer" | tee "$RUNNER_TEMP/consumer.out"
+          grep -q "share $RUNNER_TEMP/moved/share/wholebody_motion_planner" "$RUNNER_TEMP/consumer.out"
+
+  testbed:
+    # The planner on mujoco-site-testbed's runner: the test-bed tests, then a scenario run by the tool.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ libeigen3-dev nlohmann-json3-dev libyaml-cpp-dev libfcl-dev \
+            liburdfdom-dev libgtest-dev zlib1g-dev
+      - name: Build and test
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DWHOLEBODY_TESTBED=ON
+          cmake --build build -j"$(nproc)"
+          tests='PlannerController|TestbedRun|GeneratedRoutes|RobotFiles|SimRobotAdapter|ScanAdapter|KnownMap'
+          ctest --test-dir build --output-on-failure -R "^($tests)\."
+      - name: Run the open yard, and a worker crossing the lane
+        run: |
+          build/wholebody_testbed_run --scenario v2_open_yard_nav --out run
+          cat run/summary.json
+          build/wholebody_testbed_run --scenario v2_worker_crossing_nav --out run_worker
+          cat run_worker/summary.json
+      - name: Install and run from the installed package
+        run: |
+          cmake --install build --prefix "$RUNNER_TEMP/prefix"
+          cd / && "$RUNNER_TEMP/prefix/bin/wholebody_testbed_run" --scenario v2_open_yard_nav --mode ideal --out "$RUNNER_TEMP/run"
+
+  ros:
+    # The ROS 2 node in a colcon workspace with the test bed: its tests, the demo on the open yard among them.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    container: public.ecr.aws/docker/library/ros:jazzy  # Docker Hub rate-limits shared runners
+    defaults:
+      run:
+        shell: bash
+        working-directory: ws
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: ws/src/wholebody-motion-planner
+      - name: Fetch the test bed and install dependencies
+        run: |
+          commit=$(grep -oP 'version: \K\w+' src/wholebody-motion-planner/demo.repos)
+          grep -q "mujoco-site-testbed/archive/$commit.tar.gz" src/wholebody-motion-planner/CMakeLists.txt
+          vcs import src < src/wholebody-motion-planner/demo.repos
+          apt-get update
+          rosdep update
+          rosdep install --from-paths src --ignore-src -y
+      - name: Build
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release
+      - name: Test
+        run: |
+          source install/setup.bash
+          colcon test --packages-select wholebody_motion_planner --event-handlers console_direct+ --ctest-args -L ros
+          colcon test-result --verbose

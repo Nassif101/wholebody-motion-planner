@@ -1,0 +1,9 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(Eigen3 NO_MODULE)
+find_dependency(nlohmann_json 3)
+find_dependency(hull_footprint)
+find_dependency(Threads)
+include("${CMAKE_CURRENT_LIST_DIR}/wholebody_targets.cmake")
+check_required_components(wholebody_motion_planner)

@@ -1,0 +1,34 @@
+{
+ "scenario": "v2_door_105_nav",
+ "seed": 1,
+ "cycles": 2718,
+ "site_boxes": 604,
+ "boxes": [],
+ "goal": [
+  16.275,
+  9.5,
+  1.570796
+ ],
+ "timeout_s": 150.0,
+ "events": [
+  {
+   "applied_at": 0.0,
+   "event": "goal_accepted",
+   "reason": ""
+  },
+  {
+   "applied_at": 0.02,
+   "event": "route_accepted",
+   "reason": ""
+  },
+  {
+   "applied_at": 54.34,
+   "event": "goal_reached",
+   "reason": "destination reached"
+  }
+ ],
+ "perceived": false,
+ "stop_check": true,
+ "scans": 0,
+ "layout": "little-endian doubles: per cycle (cycles of them) the robot side measured x y yaw q0..q5, executed v omega qd0..qd5, at rest (1/0); then per step (cycles - 1) v, omega, the arm trajectory in effect: start time, point count, the sums over its points of t, q0..q5, v0..v5. Cycle k is at 0.02 k s."
+}

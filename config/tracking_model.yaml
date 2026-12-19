@@ -1,0 +1,20 @@
+# The tracking model of the MPC's prediction: how the skid-steer base of the test bed (mujoco-site-testbed) executes the
+# command (include/wholebody/mpc/tracking_model.hpp). Identified from closed-loop runs on the test bed's plant.
+#   yaw rate = g_inf w - (g_inf - g_0) c tanh(w / c), g = 1 + delta; forward speed = v (1 - speed_turn sabs(yaw rate));
+#   lateral speed = (sideslip x forward speed + turn_offset + turn_offset_com x com_x) x yaw rate.
+# The turn map's slope is about 0.025 below the turn scale (0.0225 rad/s) and about 0.98 beyond it: the base barely
+# turns on small turn commands.
+turn_delta_inf: -0.0183124
+turn_delta_zero: -0.974567
+turn_scale: 0.0225
+# speed_turn: 0: the speed-in-turns term made the forward prediction worse in closed loop.
+speed_turn: 0
+# sideslip: about 0 once the turning-centre offset (below) is in.
+sideslip: -0.0225645
+base_delay_s: 0
+# arm_delay_s: 0: the MPC's arm state is the streamed reference, which holds every command as it is sent; advancing it
+# would count the arm's lag twice.
+arm_delay_s: 0
+# The turning centre follows the centre of mass (com_x, the whole robot's in base_footprint).
+turn_offset: 0.0102769
+turn_offset_com: -2.14624

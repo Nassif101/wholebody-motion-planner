@@ -1,0 +1,6 @@
+# What the ROS 2 demo needs beside this package (vcs import src < demo.repos): the commit CMakeLists.txt pins too.
+repositories:
+  mujoco-site-testbed:
+    type: git
+    url: https://github.com/Nassif101/mujoco-site-testbed.git
+    version: 88c7863cc2b0daf783f1baea826973099eae4f31

@@ -1,0 +1,38 @@
+# The route planner (include/wholebody/routing): the robot's footprint for the search, the costmap's footprint
+# padding and inflation, and Smac Lattice's parameters (names and meanings as Nav2's nav2_smac_planner). Every key is
+# read; an unknown key is an error.
+footprint:
+  # The base's convex hull from these links' collision geometry, grown by padding_m: the swept validation checks it
+  # as it is, Smac's own pose check with costmap.footprint_padding_m added.
+  base_links: [base_link, front_left_wheel_link, front_right_wheel_link, rear_left_wheel_link, rear_right_wheel_link,
+               arm_mount_link]
+  padding_m: 0.02
+costmap:
+  footprint_padding_m: 0.01
+  inflation_radius_m: 1.0
+  cost_scaling_factor: 5.0
+lattice:
+  tolerance: 0.2
+  allow_unknown: false
+  max_iterations: 1000000
+  max_on_approach_iterations: 1000
+  analytic_expansion_ratio: 3.5
+  analytic_expansion_max_length: 3.0
+  analytic_expansion_max_cost: 200.0
+  analytic_expansion_max_cost_override: false
+  reverse_penalty: 2.0
+  change_penalty: 0.05
+  non_straight_penalty: 1.2
+  cost_penalty: 1.0
+  rotation_penalty: 5.0
+  retrospective_penalty: 0.015
+  lookup_table_size: 20.0
+  cache_obstacle_heuristic: true
+  smooth_path: true
+  smoother:
+    max_iterations: 1000
+    w_smooth: 0.3
+    w_data: 0.2
+    tolerance: 1.0e-10
+    do_refinement: true
+    refinement_num: 2

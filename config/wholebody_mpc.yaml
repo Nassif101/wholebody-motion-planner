@@ -1,0 +1,138 @@
+# The whole-body MPC (include/wholebody/mpc/formulation.hpp). The base and arm limits are not here: they come from
+# operating_envelope.yaml and the URDF. Each weight w multiplies 0.5 * w * r^2 of its residual r, per stage. Every key
+# is read; an unknown key is an error.
+horizon: 20   # stages (2 s at dt_s)
+dt_s: 0.1
+# Solver failures and missed deadlines in a row ridden out on the shifted previous plan before the MPC brakes and fails
+# the goal, as time: ceil(fallback_s * rate_hz) cycles, 15 at 50 Hz.
+fallback_s: 0.3
+# The reference: nav2 tracks the route alone; medium follows the medium planner's plan (heading, speed capped by the
+# MPC's own, posture), falling back to the route per cycle when there is no plan, a plan for another route, one older
+# than medium_stale_s, or a base farther than medium_max_offset_m from its route. The planner sets medium when the
+# medium planner runs.
+reference_source: nav2
+medium_stale_s: 0.5
+medium_max_offset_m: 0.3
+# A run of infeasible medium plans is followed this long from its first plan's stamp, then the MPC falls back to the
+# route until a feasible plan arrives (-1: followed throughout). 2 s: five medium plans at 2.5 Hz.
+medium_max_infeasible_s: 2.0
+# How that limit judges a plan: status (the medium planner's, at its planning margin) or mpc (the plan's feasibility at
+# the MPC's own margins; with the medium planner's margins.plan_extra_arm > 0).
+medium_feasibility: status
+# The progress cap towards the goal: linear (v_max * d over the last metre) or decel (sqrt(2 a d), a =
+# goal_taper_decel_share x the envelope's deceleration).
+goal_taper: linear
+goal_taper_decel_share: 0.5
+# How the MPC reads the medium plan: arc (by its own arc position), time (the arc speed lifted to at least the breakaway
+# while the plan is ahead) or trajectory (heading, posture, speed and the lag reference at plan time, the lag reference at
+# most medium_max_lead_m, default 0.3 m, ahead of a stage's progress; needs the medium plan's sample times).
+medium_speed_index: trajectory
+# The output stage lifts a sub-breakaway command from rest to the breakaway only in the direction the plan asks for
+# (false: in the clamped command's sign, which can re-kick against a plan turning back).
+breakaway_follows_plan: true
+# The tracking model of the prediction, a file relative to this one ("": the unicycle), and the online correction of
+# its turn gain from the measured base motion (tracking_adapt_sideslip false: the turn gain alone). The test bed's runs
+# use tracking_model.yaml, identified on the test bed's base, with the turn-gain correction.
+tracking_model: ""
+tracking_adaptation: false
+tracking_adapt_sideslip: false
+# Each streamed arm trajectory starts this long before now (0: on receipt).
+arm_stream_lead_s: 0.0
+weights:
+  contour: 20.0
+  # lag 30 and progress 20 park a perpendicular goal heading closer and arrive slower than 20 and 10.
+  lag: 30.0
+  progress: 20.0
+  heading: 2.0
+  goal_heading: 5.0
+  panel_position: 50.0
+  panel_orientation: 20.0
+  posture: 2.0
+  medium_posture: 2.0      # towards the medium plan's joints (reference_source: medium), as posture
+  effort_base: 0.1
+  effort_arm: 0.5
+  smooth_base: 5.0
+  smooth_arm: 5.0
+  slack: 100.0             # L1 weight of a collision row's slack
+  slack_quadratic: 1000.0  # its quadratic weight
+  # L1 weight of the slack of an arm or panel row whose pair is already inside its margin: with the plain weight the
+  # QP bought route progress with slack on such pairs and the true clearance crept (under a 1.34 m beam: 0.036 m; x30
+  # keeps 0.049 m). Arm and panel rows only: on the base rows it stalled the base beside walls and shelves.
+  slack_inside: 3000.0
+# Collision margins: arm and panel rows keep 0.05 m; rows of the base primitives keep base_margin_m (the footprint's
+# padding 0.02 m, a safety zone's 0.02 m and 0.08 m that the lidar's points reach in from obstacles).
+collision:
+  base_margin_m: 0.12
+  # Panel-against-arm-link rows, with their own budget per stage.
+  self_rows: true
+  self_pairs_per_stage: 2
+  # The arm links the panel is kept from: wrist_3_link (the panel's mount) and wrist_2_link (coaxial with the axis the
+  # panel turns about) are excluded by construction; the others' smallest distances over the named poses and the
+  # transitions from carry are 0.141-0.155 m, and the joint ranges allow the panel into each of them.
+  self_links: [forearm_link, shoulder_pan_link, upper_arm_link, wrist_1_link]
+# Blocked detection: the MPC sends at least the base breakaway while the base is at rest and the executed command stays
+# below the breakaway for detect_s -> it holds (status blocked) until the external stop has cleared for clear_s; fail_s
+# of blocked time without progress_m of base motion fails the goal.
+blocked:
+  detect_s: 1.0
+  fail_s: 3.0
+  clear_s: 0.5
+  progress_m: 0.05
+# The posture preference. mode: blend (the comfort pose, pulled towards the side picker's tight pose by the tightness),
+# comfort_only (the comfort pose alone; the tightness is still computed) or none. comfort_pose: carry (the bent-arm
+# level carry) or home (the straight pose); a pose of payload.json's poses_rad. tight_poses: the side picker's poses in
+# order, Tight0 = left, Tight1 = right.
+posture:
+  mode: blend
+  comfort_pose: carry
+  tight_poses: [vertical_carry, vertical_carry_right]
+# Optional clearance cost: each obstacle row whose nominal distance is below target_m adds
+# 0.5 * weight * (target_m - distance)^2, linearized. weight 0: off.
+clearance:
+  weight: 0.0
+  target_m: 0.25
+# The slack gate. Collision rows are slacked so the QP always has a solution, which also lets a plan push into an
+# obstacle to keep route progress. After each solve, a row of a stage within the first slack_gate_horizon_s whose slack
+# exceeds its allowance makes the cycle unsafe: the plan is not executed and the MPC holds (base and arm braking) and
+# re-plans every cycle until a plan passes. The allowance is slack_gate_tolerance_m for a pair outside its margin.
+slack_gate: true
+slack_gate_horizon_s: 1.0
+slack_gate_resume_horizon_s: 2.0
+slack_gate_resume_dwell_s: 0.2
+slack_gate_tolerance_m: 0.005
+# The allowance of a pair already inside its margin by v. increment: v + 0.1 mm (a skid-steer base that slips a little
+# inside a door's margin can lock there); absolute: max(T, v + 0.1 mm), T the row's outside tolerance, a bound on the
+# depth with no step at the margin.
+slack_gate_inside: absolute
+# The measured-depth guard: with a tolerance >= 0 the gate also holds when a pair is measured deeper than its reference
+# (the row's tolerance, or its depth when first seen deeper; following the pair down, never up) plus the tolerance.
+# -1: off.
+slack_gate_depth_guard_m: -1
+solver:
+  eps: 1.0e-3     # absolute and relative tolerance (constraint rows in metres: 1 mm)
+  max_iter: 500   # per cycle; more falls back to the shifted plan
+  # backend: osqp or hpipm (HPIPM's tolerance is eps, hpipm.max_iter its own budget; partial_condensing_blocks 0 =
+  # none). warm_start: each solve starts from the previous solution. deadline_cap: each solve gets the period less
+  # publish_margin_s less the cycle's time so far; running out is a solver failure (the shifted-plan fallback).
+  backend: hpipm
+  warm_start: true
+  deadline_cap: false
+  publish_margin_s: 0.002
+  hpipm:
+    mode: balance
+    max_iter: 50
+    partial_condensing_blocks: 0
+    warm_start: false
+# A second QP per cycle around the first solution, kept only if its true worst margin violation is no worse on the
+# next three stages and within the slack gate's horizon and its cost at most iter2_cost_tolerance (relative) higher;
+# skipped when the first solve used more than iter2_budget of the period.
+qp_iterations: 1
+iter2_budget: 0.5
+iter2_cost_tolerance: 0.01
+# The preparation/feedback split: the QP is prepared after the command is sent and the next cycle only solves; a
+# measured state farther than rti_max_deviation from the prediction prepares again.
+rti_split: false
+rti_max_deviation:
+  base_m: 0.05
+  yaw_rad: 0.05
+  joint_rad: 0.05

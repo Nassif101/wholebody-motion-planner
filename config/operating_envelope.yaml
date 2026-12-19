@@ -1,0 +1,25 @@
+# The robot's operating envelope: the base and arm limits the MPC plans within (SI units), qualified in simulation for
+# the robot carrying its panel. The forward speed and turn rate are the smallest over the profiles.
+profiles:
+  carry:
+    max_forward_mps: 0.3
+    max_yaw_radps: 0.4
+acceleration:
+  linear_accel_mps2: 0.45
+  linear_decel_mps2: 0.5
+  yaw_accel_radps2: 0.8
+  yaw_decel_radps2: 1.0
+tracking:
+  breakaway_linear_mps: 0.0375  # the base starts to move above these commands (static friction)
+  breakaway_yaw_radps: 0.07
+  command_delay_s: 0.03  # a command acts this long after it is sent (the larger of the base's and the arm's)
+wholebody_arm:
+  max_joint_velocity_radps: [0.60, 0.60, 0.60, 0.60, 0.60, 0.60]
+  max_joint_accel_radps2: [0.61, 0.61, 0.61, 0.61, 0.61, 0.61]
+  joint_bounds:  # within the URDF's limits
+    - [-2.9670, 2.9670]   # shoulder_pan_joint
+    - [-1.7453, 1.7453]   # shoulder_lift_joint
+    - [-2.3561, 2.3561]   # elbow_joint
+    - [-3.1415, 3.1415]   # wrist_1_joint
+    - [-2.0943, 1.7700]   # wrist_2_joint (upper bound from a held-pose sweep)
+    - [-6.2831, 6.2831]   # wrist_3_joint
