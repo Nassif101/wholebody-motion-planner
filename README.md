@@ -10,7 +10,9 @@ a simulator or in real time, and a ROS 2 Jazzy node around it.
 six times as fast. The robot carries a 1.2 × 1.2 m panel. Around a pallet that is not on its map (red) and that the
 lidar finds (yellow); through two leaning passages, where the arm tilts the panel; under a low beam, not on the map
 either; past a worker the lidar tracks (magenta); and through a 0.6 m gap with the panel upright. Orange is on the map,
-blue is the route. The tour had 12 goals and 448 s of simulated time, without a contact.*
+blue is the route. The tour had 12 goals and 448 s of simulated time, without a contact:
+[the whole tour as a video](https://github.com/Nassif101/wholebody-motion-planner/releases/download/v0.1.0/showcase_tour_2x.mp4),
+twice as fast.*
 
 ## What is in it
 
