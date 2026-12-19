@@ -57,7 +57,7 @@ flowchart LR
 - **A ROS 2 node** that runs the same planner on a robot behind topics, with goals through Nav2's `NavigateToPose`
   action ([With ROS 2](#with-ros-2)).
 - **A test-bed adapter** that runs the planner on the scenarios of
-  [mujoco-site-testbed](https://github.com/Nassif101/mujoco-site-testbed).
+  [mujoco-site-testbed](https://github.com/Nassif101/mujoco-site-testbed), in batches or live for a viewer.
 
 ## Build
 
@@ -168,6 +168,20 @@ python3 $campaign run --command 'build/wholebody_testbed_run --scenario {scenari
   --scenarios v2_unknown_pallet_nav,v2_worker_crossing_nav --seeds 1-20 --out batch --jobs 4
 python3 $campaign table batch
 ```
+
+To give destinations while it runs, and to watch it, start the planner as a server:
+
+```bash
+build/wholebody_testbed_serve   # port 7700 of this machine; --any-address, --port N, --mode ideal, --mpc-only, ...
+```
+
+A client chooses a scenario, runs it at a speed, pauses and steps it, and sends goals; it gets the robot, the workers, the
+lidar's points, the goals, the route, the medium planner's plans and the MPC's. The run is in lockstep at any speed: the
+same goals at the same cycles give the same run as `wholebody_testbed_run`, but for the time a goal may take: 300 s here,
+where a batch run has the scenario's limit. The test bed's
+[PROTOCOL.md](https://github.com/Nassif101/mujoco-site-testbed/blob/main/PROTOCOL.md) describes the stream, and
+[live_planner.hpp](include/wholebody/testbed/live_planner.hpp) what the planner adds to it. With `--any-address` the
+server takes clients from the network; it has no password.
 
 ## With ROS 2
 

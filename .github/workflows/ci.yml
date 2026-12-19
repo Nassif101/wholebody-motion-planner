@@ -51,7 +51,7 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DWHOLEBODY_TESTBED=ON
           cmake --build build -j"$(nproc)"
-          tests='PlannerController|TestbedRun|GeneratedRoutes|RobotFiles|SimRobotAdapter|ScanAdapter|KnownMap'
+          tests='PlannerController|LivePlanner|Serve|TestbedRun|GeneratedRoutes|RobotFiles|SimRobotAdapter|ScanAdapter|KnownMap'
           ctest --test-dir build --output-on-failure -R "^($tests)\."
       - name: Run the open yard, and a worker crossing the lane
         run: |

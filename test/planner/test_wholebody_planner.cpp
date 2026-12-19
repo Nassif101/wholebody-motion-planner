@@ -8,6 +8,7 @@
 #include <functional>
 #include <limits>
 
+#include "wholebody/medium/planner.hpp"
 #include "wholebody/medium/problem.hpp"
 #include "wholebody/paths.hpp"
 #include "wholebody/planner.hpp"
@@ -36,6 +37,52 @@ TEST(Planner, ReachesAGoalAcrossAnOpenMap)
   EXPECT_EQ(planner.route(), nullptr) << "no route is tracked after the goal";
   EXPECT_GT(planner.counts().medium_plans, 0);
   EXPECT_GT(planner.counts().following_cycles, 0) << "the MPC followed the medium planner's plans";
+}
+
+TEST(Planner, ShowsItsMediumPlanAndTheRoutesPoses)
+{
+  auto robot = robot_at(0.0, 0.0, 0.0);
+  wb::Planner planner({}, map_of(yard()), robot);
+  EXPECT_EQ(planner.medium_plan(), nullptr);
+  EXPECT_TRUE(planner.route_poses().empty());
+  ASSERT_EQ(planner.submit_goal({5.0, 0.0, 0.0}).action, GoalAction::Accepted);
+  EXPECT_EQ(planner.medium_plan(), nullptr);
+  while (planner.time() < 4.0) ASSERT_TRUE(planner.step());
+  ASSERT_FALSE(planner.route_poses().empty());
+  EXPECT_LT(std::hypot(planner.route_poses().front().x, planner.route_poses().front().y), 0.05) << "from the robot";
+  EXPECT_LT(std::hypot(planner.route_poses().back().x - 5.0, planner.route_poses().back().y), 0.15);
+  const wb::medium::PlanOutput * plan = planner.medium_plan();
+  ASSERT_NE(plan, nullptr);
+  ASSERT_GT(plan->display.size(), 20u);
+  EXPECT_NEAR(plan->display[1][0] - plan->display[0][0], 0.1, 1e-9);
+  EXPECT_LT(distance_to(robot, plan->display[0][1], plan->display[0][2]), 0.5) << "from about where the robot is";
+  EXPECT_LT(planner.time() - plan->planned_at, 1.0) << "a recent one";
+  planner.cancel_goal();
+  EXPECT_EQ(planner.medium_plan(), nullptr);
+  EXPECT_TRUE(planner.route_poses().empty());
+  ASSERT_EQ(planner.submit_goal({1.0, 2.0, 0.0}).action, GoalAction::Accepted);
+  EXPECT_EQ(planner.medium_plan(), nullptr) << "nothing of the goal before";
+  const double x = robot.state()(0), y = robot.state()(1);
+  while (planner.route_poses().empty() && planner.time() < 60.0) ASSERT_TRUE(planner.step());
+  ASSERT_FALSE(planner.route_poses().empty());
+  EXPECT_LT(std::hypot(planner.route_poses().front().x - x, planner.route_poses().front().y - y), 0.3) << "a new route";
+  EXPECT_LT(std::hypot(planner.route_poses().back().x - 1.0, planner.route_poses().back().y - 2.0), 0.15);
+  Events events;
+  ASSERT_TRUE(events.run(planner, 90.0));
+  EXPECT_NE(events.last(GoalEventKind::Reached), nullptr);
+  EXPECT_EQ(planner.medium_plan(), nullptr);
+  EXPECT_TRUE(planner.route_poses().empty());
+}
+
+TEST(Planner, ShowsTheRoutesPosesWithoutPerceptionToo)
+{
+  auto robot = robot_at(0.0, 0.0, 0.0);
+  wb::PlannerConfig config;
+  config.perception = false;
+  wb::Planner planner(config, map_of(yard()), robot);
+  ASSERT_EQ(planner.submit_goal({5.0, 0.0, 0.0}).action, GoalAction::Accepted);
+  while (planner.time() < 3.0) ASSERT_TRUE(planner.step());
+  EXPECT_FALSE(planner.route_poses().empty());
 }
 
 TEST(Planner, RoutesAroundABox)

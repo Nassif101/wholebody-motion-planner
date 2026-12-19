@@ -210,6 +210,8 @@ struct Planner::Impl
   // route it gave: tracked_route's poses before tracked_start_part.
   std::vector<std::size_t> search_kept;
   std::vector<routing::Pose2> tracked_route;  // the adopted route's poses, checked again when the map changes
+  std::vector<routing::Pose2> route_poses;    // the same with the connector as planned, with perception or without
+  std::optional<medium::PlanOutput> last_plan;  // the current goal's
   std::size_t tracked_index = 0, tracked_start_part = 0;  // where the robot is on it; where its start part ends
   // The worker policy (the medium config's workers.policy, with perception): the workers are the perception's tracks
   // and standing detections. Every cycle it says who stands still and which standing workers block the route: the
@@ -274,6 +276,7 @@ struct Planner::Impl
       if (worker_policy) note_goal_event(e.kind);
       // real time: the plan being made for a goal that has ended is of no use
       if (config.realtime && stepper && ends_goal(e.kind)) stepper->end_medium();
+      if (ends_goal(e.kind)) last_plan.reset();
       events.push_back(std::move(e));
     }
   }
@@ -401,6 +404,7 @@ bool Planner::Impl::start_executor()
   options.medium = config.medium;
   options.start_time_s = robot.time();
   if (config.iteration_budget > 0 || config.realtime) options.fixed_latency_s = setup.config().solve_cap_s;
+  options.on_plan = [this](double, const mpc::State &, const medium::PlanOutput & plan) { last_plan = plan; };
   if (config.realtime)  // the medium planner on its own thread; a plan is ready at the robot's clock then
     options.realtime = medium::MediumRealtime{config.delivery, [&robot = robot] { return robot.now(); }, realtime_counts};
   if (stop_check) {
@@ -552,6 +556,7 @@ void Planner::Impl::advance_search()
     backoff_report_owed = false;  // a route was found: nothing to report
     worker_search_retry_at = -kInf;
   }
+  route_poses = adoption_poses;
   if (feed) {
     tracked_route = adoption_poses;
     // as it was checked here: without the connector's turn towards a point within rounding (see above)
@@ -1184,6 +1189,14 @@ const mpc::Route * Planner::route() const
   if (!goal || goal->state != GoalState::Tracking || !impl_->stepper) return nullptr;
   return &impl_->stepper->route();
 }
+
+const std::vector<routing::Pose2> & Planner::route_poses() const
+{
+  static const std::vector<routing::Pose2> none;
+  return route() ? impl_->route_poses : none;
+}
+
+const medium::PlanOutput * Planner::medium_plan() const { return impl_->last_plan ? &*impl_->last_plan : nullptr; }
 
 const mpc::CycleOutput & Planner::last_cycle() const { return impl_->link->last_cycle(); }
 

@@ -1,9 +1,10 @@
 #pragma once
-// The planner as a controller of mujoco-site-testbed's scenario runner, and the arguments of wholebody_testbed_run.
+// The planner as a controller of mujoco-site-testbed's scenario runner, and the arguments of the test bed's tools.
 #include <memory>
 #include <string>
 #include <vector>
 
+#include <site_testbed/live.hpp>
 #include <site_testbed/runner.hpp>
 
 #include "wholebody/planner.hpp"
@@ -43,10 +44,14 @@ public:
   // step skipped; the most scans waiting for the perception at once and its updates ready later than its latency.
   nlohmann::json record() const override;
   Planner & planner() { return *planner_; }  // from start() until the run's end
+  const Planner & planner() const { return *planner_; }
+
+protected:
+  void take_events();  // the planner's goal events, each through on_goal_event
+  virtual void on_goal_event(const planner::GoalEvent &) {}
 
 private:
   void submit_next();
-  void take_events();
   PlannerConfig config_;
   std::unique_ptr<SimRobotAdapter> robot_;
   std::unique_ptr<Planner> planner_;
@@ -77,4 +82,14 @@ struct RunArguments
   PlannerConfig planner;
 };
 RunArguments parse_run_arguments(const std::vector<std::string> & args);
+
+// wholebody_testbed_serve's: [--port N] [--any-address] [--catalog F] [--mode ideal|realistic] [--mpc-only]
+// [--no-perception] [--no-stop-check] [--mpc-config F] [--medium-config F] [--tracking-model F|none] [--log FILE]. The
+// defaults as wholebody_testbed_run's, on port 7700 of this machine only.
+struct ServeArguments
+{
+  site_testbed::LiveOptions live;
+  PlannerConfig planner;
+};
+ServeArguments parse_serve_arguments(const std::vector<std::string> & args);
 }  // namespace wholebody::testbed

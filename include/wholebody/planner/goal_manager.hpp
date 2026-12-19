@@ -32,6 +32,7 @@ struct GoalSubmission
 };
 
 enum class GoalState { Planning, Tracking, Reached, Failed, TimedOut, Superseded, Canceled };
+const char * to_string(GoalState state);
 enum class GoalAction { Applied, Accepted, Scheduled, Duplicate, Rejected, Stale, Backpressure, NoChange };
 const char * to_string(GoalAction action);
 enum class GoalEventKind
@@ -40,6 +41,7 @@ enum class GoalEventKind
   Reached, Failed, TimedOut, Canceled, Reset, EnvironmentChanged,
   Blocked  // a worker stands in the way and no route is taken (a report: the goal stays as it is)
 };
+const char * to_string(GoalEventKind kind);
 
 struct GoalRecord
 {

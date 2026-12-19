@@ -20,6 +20,7 @@ namespace wholebody
 namespace medium
 {
 struct RealtimeCounts;  // wholebody/medium/closed_loop.hpp
+struct PlanOutput;      // wholebody/medium/planner.hpp
 }
 
 struct PlannerConfig
@@ -130,6 +131,13 @@ public:
   // The goal events since the last call (accepted, route accepted, reached, failed, ...), in order.
   std::vector<planner::GoalEvent> take_goal_events();
   const mpc::Route * route() const;             // the route being tracked; null while none is
+  // To show what is planned, on step()'s thread. The poses of the route being tracked as it was planned, from where the
+  // robot was then to the destination; empty while none is.
+  const std::vector<routing::Pose2> & route_poses() const;
+  // The medium planner's last plan for the current goal; null before its first. One that is used again (status
+  // stale_reused) keeps its planned_at and has no display samples. Valid until the next call that steps the planner or
+  // changes its goal.
+  const medium::PlanOutput * medium_plan() const;
   // The MPC's last cycle (the holds for a report that is not finite send a zero command without one).
   const mpc::CycleOutput & last_cycle() const;
   PlannerCounts counts() const;

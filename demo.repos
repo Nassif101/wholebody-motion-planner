@@ -3,4 +3,4 @@ repositories:
   mujoco-site-testbed:
     type: git
     url: https://github.com/Nassif101/mujoco-site-testbed.git
-    version: 88c7863cc2b0daf783f1baea826973099eae4f31
+    version: d91aeb1c1b1f5ffba92b0b620864351dfd35d86f

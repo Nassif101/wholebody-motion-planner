@@ -24,6 +24,40 @@ const char * to_string(GoalAction action)
   return "unknown";
 }
 
+const char * to_string(GoalState state)
+{
+  switch (state) {
+    case GoalState::Planning: return "planning";
+    case GoalState::Tracking: return "tracking";
+    case GoalState::Reached: return "reached";
+    case GoalState::Failed: return "failed";
+    case GoalState::TimedOut: return "timed_out";
+    case GoalState::Superseded: return "superseded";
+    case GoalState::Canceled: return "canceled";
+  }
+  return "unknown";
+}
+
+const char * to_string(GoalEventKind kind)
+{
+  switch (kind) {
+    case GoalEventKind::Queued: return "queued";
+    case GoalEventKind::Accepted: return "accepted";
+    case GoalEventKind::Rejected: return "rejected";
+    case GoalEventKind::Superseded: return "superseded";
+    case GoalEventKind::ReplanRequested: return "replan_requested";
+    case GoalEventKind::RouteAccepted: return "route_accepted";
+    case GoalEventKind::Reached: return "reached";
+    case GoalEventKind::Failed: return "failed";
+    case GoalEventKind::TimedOut: return "timed_out";
+    case GoalEventKind::Canceled: return "canceled";
+    case GoalEventKind::Reset: return "reset";
+    case GoalEventKind::EnvironmentChanged: return "environment_changed";
+    case GoalEventKind::Blocked: return "blocked";
+  }
+  return "unknown";
+}
+
 namespace routing = wholebody::routing;
 namespace
 {
